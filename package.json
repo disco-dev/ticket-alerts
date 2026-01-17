@@ -8,8 +8,9 @@
   "license": "MIT",
   "dependencies": {
     "dotenv": "^16.0.3",
+    "node-telegram-bot-api": "^0.63.0",
     "puppeteer-extra": "^3.3.6",
-    "puppeteer-extra-plugin-stealth": "^2.11.2",
-    "twilio": "^4.10.0"
-  }
+    "puppeteer-extra-plugin-stealth": "^2.11.2"
+  },
+  "type": "module"
 }

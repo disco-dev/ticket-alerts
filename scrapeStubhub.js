@@ -1,8 +1,5 @@
-require("dotenv").config();
-const sendSMS = require("./sendSMS");
-
-const puppeteer = require("puppeteer-extra");
-const StealthPlugin = require("puppeteer-extra-plugin-stealth");
+import puppeteer from "puppeteer-extra";
+import StealthPlugin from "puppeteer-extra-plugin-stealth";
 
 puppeteer.use(StealthPlugin());
 
@@ -49,13 +46,21 @@ async function scrapeStubHub(url) {
     };
 
     const priceElement = findPriceElement(element);
+    const sectionElement = element.querySelector('[data-listing-cta-id]');
 
     if (priceElement) {
       const priceText = priceElement.textContent.trim();
       const price = parseFloat(priceText.replace("$", "").replace(",", ""));
+
+      let section;
+      if (sectionElement) {
+        section = sectionElement.textContent.replace('Row', ' Row');
+      }
+
       return {
         listingId,
         price,
+        section,
       };
     }
 
@@ -68,23 +73,28 @@ async function scrapeStubHub(url) {
   return ticket;
 }
 
-const scrapeAndAlert = async (url) => {
+const scrapeAndAlert = async (url, bot, chatId) => {
   const ticket = await scrapeStubHub(url);
   console.log("Stubhub Ticket:", ticket);
+  const urlObj = new URL(url);
+  const {quantity} = urlObj.searchParams;
+  urlObj.search = '';
+  const listingUrl = `${urlObj.toString()}?quantity=${quantity}&listingId=${ticket.listingId}`;
+
   if (ticket && ticket.price < process.env.PRICE_ALERT_THRESHOLD) {
-    await sendSMS(ticket.price, url);
+    bot.sendMessage(chatId, `Stubhub - ${ticket.section} - $${ticket.price}: ${listingUrl}`)
   }
 };
 
-(async () => {
-  const url1 = `https://www.stubhub.com/taylor-swift-denver-tickets-7-14-2023/event/151214616/?quantity=${process.env.NUMBER_OF_SEATS}&estimatedFees=true&selectedEventsList=151214616,150593672`;
-
+export const scrape = async (urls, bot, chatId) => {
   const scrapeInterval = async () => {
     console.log("running scrape");
-    scrapeAndAlert(url1);
+    for (const url of urls) {
+      scrapeAndAlert(url, bot, chatId);
+    }
   };
   // Set the interval to run the scrapeStubHub function every X milliseconds
   // (e.g., 300000 milliseconds = 5 minutes)
   const scrapeFrequency = 60_000;
   setInterval(scrapeInterval, scrapeFrequency);
-})();
+};
